@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "room-designer": {
+      "command": "/home/sahilarora/.nvm/versions/node/v22.22.0/bin/node",
+      "args": [
+        "/home/sahilarora/Desktop/TeamAOK/room-designer/node_modules/tsx/dist/cli.mjs",
+        "/home/sahilarora/Desktop/TeamAOK/room-designer/server/mcp.ts"
+      ],
+      "env": {
+        "ROOM_DESIGNER_BRIDGE_URL": "http://127.0.0.1:4177"
+      }
+    }
+  }
+}
