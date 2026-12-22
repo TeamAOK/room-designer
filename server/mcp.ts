@@ -594,5 +594,18 @@ server.tool('delete_light', 'Remove a light from the active room by lightId.', {
   }
 });
 
+server.tool(
+  'get_vr_manifest',
+  'Return VR handoff metadata for the active room: meter-scale bounds, spawn point, teleport bounds, lights, and sit/lie anchors.',
+  {},
+  async () => {
+    try {
+      return textResult(await bridgeFetch('/api/vr-manifest'));
+    } catch (err) {
+      return errorResult(err);
+    }
+  }
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);

@@ -12,7 +12,7 @@ createRoot(document.getElementById('root')!).render(
     <TooltipProvider delayDuration={300}>
       <BrowserRouter>
         <App />
-        <Toaster position="bottom-right" offset={52} richColors />
+        <Toaster position="bottom-right" offset={52} richColors style={{ zIndex: 100 }} />
       </BrowserRouter>
     </TooltipProvider>
   </StrictMode>

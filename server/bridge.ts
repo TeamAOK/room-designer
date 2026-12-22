@@ -4,6 +4,7 @@ import path from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
 import { CATALOG, DOOR_DEFAULTS, FINISHES, WINDOW_DEFAULTS } from '../src/scene/catalog';
 import { applyRoomOp, validateRoom, type RoomOp } from '../src/scene/commands';
+import { getInteractionAnchor } from '../src/scene/avatar';
 import { computeRoomMetrics } from '../src/scene/geometry';
 import { BUNDLED_3D_MODELS } from '../src/scene/modelSources';
 import { createSceneFromPreset, ROOM_PRESETS } from '../src/scene/presets';
@@ -127,6 +128,39 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && route === '/api/models') {
       return sendJson(res, 200, { models: BUNDLED_3D_MODELS });
+    }
+
+    if (req.method === 'GET' && route === '/api/vr-manifest') {
+      const m = computeRoomMetrics(activeScene);
+      const spawnX = m.isClosed ? m.centerX : 0;
+      const spawnZ = m.isClosed ? Math.min(m.maxZ - 0.7, m.centerZ + Math.min(1.0, m.depthM * 0.25)) : 0;
+      const interactables = activeScene.items
+        .map((item) => getInteractionAnchor(item))
+        .filter((a): a is NonNullable<typeof a> => Boolean(a))
+        .map((a) => ({
+          itemId: a.item.id,
+          label: a.item.label,
+          action: a.action,
+          position: [a.anchorX, a.anchorY, a.anchorZ],
+          yawRad: a.yaw,
+        }));
+      return sendJson(res, 200, {
+        format: 'room-designer-vr-v1',
+        coordinateSystem: { units: 'meters', handedness: 'right-handed', upAxis: 'Y', floorY: 0 },
+        room: {
+          id: activeScene.id,
+          name: activeScene.name,
+          widthM: m.widthM,
+          depthM: m.depthM,
+          heightM: m.heightM,
+          areaSqM: m.areaSqM,
+        },
+        lightingMood: activeScene.lightingMood ?? 'day',
+        spawnPoint: { position: [spawnX, 1.62, spawnZ], lookAt: [m.centerX, 1.45, m.centerZ] },
+        teleportBounds: { minX: m.minX + 0.35, maxX: m.maxX - 0.35, minZ: m.minZ + 0.35, maxZ: m.maxZ - 0.35 },
+        lights: activeScene.lights ?? [],
+        interactables,
+      });
     }
 
     if (req.method === 'GET' && route === '/api/yaml') {

@@ -26,7 +26,7 @@ const TOOL_GROUPS = [
   { group: 'Walls & finishes', tools: 'set_room_dimensions, set_room_finishes, add_wall, update_wall, delete_wall' },
   { group: 'Openings & lights', tools: 'place_door, place_window, delete_opening, add_light, delete_light' },
   { group: 'Furniture & 3D models', tools: 'list_catalog_items, list_3d_models, place_item, update_item, delete_item' },
-  { group: 'Checks & view', tools: 'validate_room, focus_view, capture_preview' },
+  { group: 'Checks & view', tools: 'validate_room, focus_view, capture_preview, get_vr_manifest' },
 ];
 
 export function AgentPage() {
@@ -68,7 +68,7 @@ export function AgentPage() {
 
       <Card className="overflow-hidden">
         <div className="border-b px-5 py-3">
-          <h2 className="text-sm font-semibold">Available MCP tools (27)</h2>
+          <h2 className="text-sm font-semibold">Available MCP tools (28)</h2>
         </div>
         <div className="divide-y">
           {TOOL_GROUPS.map((row) => (

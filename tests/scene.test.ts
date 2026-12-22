@@ -6,6 +6,7 @@ import { BUNDLED_3D_MODELS } from '../src/scene/modelSources';
 import { createSceneFromPreset, ROOM_PRESETS } from '../src/scene/presets';
 import { formatArea, formatDimensions2D, formatLength } from '../src/scene/units';
 import { roomToYaml, SAMPLE_YAML_TEMPLATE, yamlToRoom } from '../src/scene/yaml';
+import { buildVrManifest } from '../src/lib/vrExport';
 
 describe('room-designer scene core', () => {
   it('computes accurate metrics for all demo room presets', () => {
@@ -112,5 +113,18 @@ describe('room-designer scene core', () => {
     expect(sample.ok, sample.error).toBe(true);
     expect(sample.scene?.lights.length).toBe(3);
     expect(BUNDLED_3D_MODELS.length).toBeGreaterThanOrEqual(7);
+  });
+
+  it('generates a VR manifest with meter bounds, spawn point, lights, and sit/lie anchors', () => {
+    const hall = createSceneFromPreset('living-dining-hall');
+    const manifest = buildVrManifest(hall);
+    expect(manifest.format).toBe('room-designer-vr-v1');
+    expect(manifest.coordinateSystem.units).toBe('meters');
+    expect(manifest.coordinateSystem.floorY).toBe(0);
+    expect(manifest.room.widthM).toBeCloseTo(9.0, 2);
+    expect(manifest.lights.length).toBe(hall.lights.length);
+    expect(manifest.interactables.length).toBeGreaterThanOrEqual(4);
+    expect(manifest.spawnPoint.position[0]).toBeGreaterThan(manifest.teleportBounds.minX);
+    expect(manifest.spawnPoint.position[0]).toBeLessThan(manifest.teleportBounds.maxX);
   });
 });

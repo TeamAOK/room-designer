@@ -1,4 +1,5 @@
 import {
+  Download,
   FileCode2,
   Footprints,
   PanelLeft,
@@ -12,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CatalogPanel } from '../components/CatalogPanel';
 import { Editor2D } from '../components/Editor2D';
+import { ExportVrDialog } from '../components/ExportVrDialog';
 import { Inspector } from '../components/Inspector';
 import { ModelImportDialog } from '../components/ModelImportDialog';
 import { Viewport3D } from '../components/Viewport3D';
@@ -46,6 +48,7 @@ export function StudioPage() {
   const [rightOpen, setRightOpen] = useState(true);
   const [saveOpen, setSaveOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [saveName, setSaveName] = useState(scene.name);
 
   useEffect(() => {
@@ -141,6 +144,10 @@ export function StudioPage() {
               Walk
             </Link>
           </Button>
+          <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Export VR
+          </Button>
           <Button
             size="sm"
             onClick={() => {
@@ -203,6 +210,7 @@ export function StudioPage() {
         </DialogContent>
       </Dialog>
       <ModelImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <ExportVrDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );
 }
