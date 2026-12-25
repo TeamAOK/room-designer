@@ -1,0 +1,180 @@
+{
+  "id": "room-event-hall",
+  "slug": "event-hall",
+  "name": "Banquet & Event Hall",
+  "centerX": 0.0,
+  "centerZ": 0.0,
+  "widthM": 12.0,
+  "depthM": 8.0,
+  "ceilingHeight": 3.8,
+  "model": "/immersive/event-hall/home.glb",
+  "skyline": {
+    "day": "/immersive/grand-hall/city_skyline_day.jpg",
+    "dusk": "/immersive/grand-hall/city_skyline_dusk.jpg",
+    "night": "/immersive/grand-hall/city_skyline_night.jpg"
+  },
+  "lightmaps": {
+    "morning": {
+      "url": "/immersive/event-hall/lm_morning.webp",
+      "max": 2.5349
+    },
+    "evening": {
+      "url": "/immersive/event-hall/lm_evening.webp",
+      "max": 1.7487
+    },
+    "night": {
+      "url": "/immersive/event-hall/lm_night.webp",
+      "max": 0.248
+    },
+    "cloudy": {
+      "url": "/immersive/event-hall/lm_cloudy.webp",
+      "max": 1.8918
+    },
+    "fill": {
+      "url": "/immersive/event-hall/lm_fill.webp",
+      "max": 1.1059
+    },
+    "lampsA": {
+      "url": "/immersive/event-hall/lm_lamps_a.webp",
+      "max": 0.6794
+    },
+    "lampsB": {
+      "url": "/immersive/event-hall/lm_lamps_b.webp",
+      "max": 0.596
+    }
+  },
+  "lamps": [
+    {
+      "id": "l-h1",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsA",
+      "channel": 0,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        -3.0,
+        3.28,
+        -1.5
+      ]
+    },
+    {
+      "id": "l-h2",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsA",
+      "channel": 1,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        0.5,
+        3.28,
+        -1.5
+      ]
+    },
+    {
+      "id": "l-h3",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsA",
+      "channel": 2,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        -3.0,
+        3.28,
+        1.5
+      ]
+    },
+    {
+      "id": "l-h4",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsB",
+      "channel": 0,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        0.5,
+        3.28,
+        1.5
+      ]
+    },
+    {
+      "id": "tv",
+      "label": "TV Screen",
+      "atlas": "lampsB",
+      "channel": 1,
+      "defaultColor": "#7fb3ff",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        5.51,
+        1.99,
+        0.0
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "overview",
+      "label": "Overview",
+      "pos": [
+        -10.38,
+        10.38,
+        12.26
+      ],
+      "target": [
+        0.0,
+        0.99,
+        0.0
+      ],
+      "lowerWalls": true
+    },
+    {
+      "id": "corner-se",
+      "label": "Corner A",
+      "pos": [
+        5.45,
+        1.72,
+        3.45
+      ],
+      "target": [
+        -1.5,
+        1.44,
+        -1.0
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-nw",
+      "label": "Corner B",
+      "pos": [
+        -5.45,
+        1.72,
+        -3.45
+      ],
+      "target": [
+        1.5,
+        1.44,
+        1.0
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-sw",
+      "label": "Corner C",
+      "pos": [
+        -5.45,
+        1.72,
+        3.45
+      ],
+      "target": [
+        1.5,
+        1.44,
+        -1.0
+      ],
+      "lowerWalls": false
+    }
+  ]
+}

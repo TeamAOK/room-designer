@@ -120,7 +120,7 @@ export type RoomOp =
   | {
       type: 'update_item';
       itemId: string;
-      patch: Partial<Omit<RoomItem, 'id' | 'kind'>>;
+      patch: Partial<Omit<RoomItem, 'id'>>;
     }
   | { type: 'delete_item'; itemId: string }
   | {
@@ -445,20 +445,24 @@ export function applyRoomOp(current: RoomScene, op: RoomOp): ApplyOpResult {
       case 'update_item': {
         const exists = current.items.some((i) => i.id === op.itemId);
         if (!exists) return { scene: current, warnings, error: `Item not found: ${op.itemId}` };
-        const items = current.items.map((item) =>
-          item.id === op.itemId
-            ? {
-                ...item,
-                ...op.patch,
-                x: op.patch.x !== undefined ? Number(op.patch.x.toFixed(3)) : item.x,
-                z: op.patch.z !== undefined ? Number(op.patch.z.toFixed(3)) : item.z,
-                width: op.patch.width !== undefined ? Math.max(0.2, Number(op.patch.width.toFixed(3))) : item.width,
-                depth: op.patch.depth !== undefined ? Math.max(0.03, Number(op.patch.depth.toFixed(3))) : item.depth,
-                height: op.patch.height !== undefined ? Math.max(0.01, Number(op.patch.height.toFixed(3))) : item.height,
-                elevation: op.patch.elevation !== undefined ? Math.max(0, Number(op.patch.elevation.toFixed(3))) : item.elevation,
-              }
-            : item
-        );
+        const items = current.items.map((item) => {
+          if (item.id !== op.itemId) return item;
+          const next = {
+            ...item,
+            ...op.patch,
+            x: op.patch.x !== undefined ? Number(op.patch.x.toFixed(3)) : item.x,
+            z: op.patch.z !== undefined ? Number(op.patch.z.toFixed(3)) : item.z,
+            width: op.patch.width !== undefined ? Math.max(0.2, Number(op.patch.width.toFixed(3))) : item.width,
+            depth: op.patch.depth !== undefined ? Math.max(0.03, Number(op.patch.depth.toFixed(3))) : item.depth,
+            height: op.patch.height !== undefined ? Math.max(0.01, Number(op.patch.height.toFixed(3))) : item.height,
+            elevation: op.patch.elevation !== undefined ? Math.max(0, Number(op.patch.elevation.toFixed(3))) : item.elevation,
+          };
+          // Clear modelUrl cleanly when swapping from custom_model back to parametric kind
+          if (op.patch.kind && op.patch.kind !== 'custom_model') {
+            delete next.modelUrl;
+          }
+          return next;
+        });
         return { scene: bump({ ...current, items }), warnings };
       }
 

@@ -1,0 +1,152 @@
+{
+  "id": "room-bedroom-master",
+  "slug": "bedroom-master",
+  "name": "Master Bedroom Suite",
+  "centerX": 0.0,
+  "centerZ": 0.0,
+  "widthM": 5.4,
+  "depthM": 4.2,
+  "ceilingHeight": 2.85,
+  "model": "/immersive/bedroom-master/home.glb",
+  "skyline": {
+    "day": "/immersive/grand-hall/city_skyline_day.jpg",
+    "dusk": "/immersive/grand-hall/city_skyline_dusk.jpg",
+    "night": "/immersive/grand-hall/city_skyline_night.jpg"
+  },
+  "lightmaps": {
+    "morning": {
+      "url": "/immersive/bedroom-master/lm_morning.webp",
+      "max": 3.5274
+    },
+    "evening": {
+      "url": "/immersive/bedroom-master/lm_evening.webp",
+      "max": 2.1342
+    },
+    "night": {
+      "url": "/immersive/bedroom-master/lm_night.webp",
+      "max": 0.3027
+    },
+    "cloudy": {
+      "url": "/immersive/bedroom-master/lm_cloudy.webp",
+      "max": 2.7262
+    },
+    "fill": {
+      "url": "/immersive/bedroom-master/lm_fill.webp",
+      "max": 1.1059
+    },
+    "lampsA": {
+      "url": "/immersive/bedroom-master/lm_lamps_a.webp",
+      "max": 3.9209
+    },
+    "lampsB": {
+      "url": "/immersive/bedroom-master/lm_lamps_b.webp",
+      "max": 0.05
+    }
+  },
+  "lamps": [
+    {
+      "id": "l-main",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsA",
+      "channel": 0,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        -0.4,
+        2.33,
+        0.0
+      ]
+    },
+    {
+      "id": "tv",
+      "label": "TV Screen",
+      "atlas": "lampsA",
+      "channel": 1,
+      "defaultColor": "#7fb3ff",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        -0.4,
+        1.47,
+        1.74
+      ]
+    },
+    {
+      "id": "accent",
+      "label": "Headboard Glow",
+      "atlas": "lampsA",
+      "channel": 2,
+      "defaultColor": "#ffc67a",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        -0.4,
+        1.35,
+        -1.77
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "overview",
+      "label": "Overview",
+      "pos": [
+        -4.93,
+        4.93,
+        5.81
+      ],
+      "target": [
+        0.0,
+        0.74,
+        0.0
+      ],
+      "lowerWalls": true
+    },
+    {
+      "id": "corner-se",
+      "label": "Corner A",
+      "pos": [
+        2.15,
+        1.6,
+        1.55
+      ],
+      "target": [
+        -0.68,
+        1.08,
+        -0.53
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-nw",
+      "label": "Corner B",
+      "pos": [
+        -2.15,
+        1.6,
+        -1.55
+      ],
+      "target": [
+        0.68,
+        1.08,
+        0.53
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-sw",
+      "label": "Corner C",
+      "pos": [
+        -2.15,
+        1.6,
+        1.55
+      ],
+      "target": [
+        0.68,
+        1.08,
+        -0.53
+      ],
+      "lowerWalls": false
+    }
+  ]
+}

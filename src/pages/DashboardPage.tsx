@@ -49,7 +49,10 @@ export function DashboardPage() {
               Blank room
             </Button>
             <Button size="lg" variant="outline" asChild>
-              <Link to="/rooms">Browse templates</Link>
+              <Link to="/immersive">Immersive view</Link>
+            </Button>
+            <Button size="lg" variant="ghost" asChild>
+              <Link to="/rooms">Templates</Link>
             </Button>
           </div>
         </div>

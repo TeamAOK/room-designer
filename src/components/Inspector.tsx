@@ -1,5 +1,6 @@
-import { Copy, DoorOpen, Magnet, RotateCw, Square, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Copy, DoorOpen, ExternalLink, Magnet, RotateCw, Square, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { CATALOG_MAP, FINISHES } from '../scene/catalog';
 import { computeRoomMetrics, findNearestWall, getNodeMap, getWallGeometry } from '../scene/geometry';
 import type { DoorSwing } from '../scene/schema';
@@ -11,6 +12,7 @@ import {
   unitStep,
   unitSuffix,
 } from '../scene/units';
+import { buildSwapOp, detectVariantGroup, getVariantsForGroup } from '../scene/variants';
 import { useRoomStore } from '../state/useRoomStore';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -407,10 +409,52 @@ export function Inspector() {
 
         {selectedItem && (() => {
           const def = CATALOG_MAP.get(selectedItem.kind);
+          const group = detectVariantGroup(selectedItem);
+          const swapOptions = group ? getVariantsForGroup(group) : [];
           const deg = Math.round(((selectedItem.rotation * 180) / Math.PI) % 360);
           const normDeg = deg < 0 ? deg + 360 : deg;
           return (
             <>
+              {swapOptions.length > 0 && (
+                <div className="space-y-2 rounded-lg border bg-muted/40 p-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <ArrowLeftRight className="h-3 w-3" aria-hidden="true" />
+                      Swap option
+                    </span>
+                    <Link
+                      to={`/catalog?category=${group}`}
+                      className="flex items-center gap-0.5 text-[10px] text-primary hover:underline"
+                    >
+                      Catalog
+                      <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <div className="space-y-1">
+                    {swapOptions.map((opt) => {
+                      const active = selectedItem.label === opt.name.replace(/\s*\(3D\)$/, '');
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => applyOp(buildSwapOp(selectedItem, opt))}
+                          className={`flex w-full items-center justify-between rounded-md border px-2 py-1.5 text-left text-[11px] transition ${
+                            active
+                              ? 'border-foreground bg-foreground text-background'
+                              : 'border-border bg-background text-foreground hover:border-foreground/40'
+                          }`}
+                        >
+                          <span className="truncate font-medium">{opt.name}</span>
+                          <span className={`ml-1.5 shrink-0 font-mono text-[9px] ${active ? 'opacity-80' : 'text-muted-foreground'}`}>
+                            {opt.sku}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <Label htmlFor="item-label">Label</Label>
                 <Input

@@ -92,7 +92,12 @@ export function RoomsPage() {
             type="button"
             onClick={() => {
               loadPreset(preset.id);
-              navigate('/studio');
+              if (preset.id === 'blank') {
+                navigate('/studio');
+              } else {
+                const slug = preset.id === 'living-dining-hall' ? 'grand-hall' : preset.id;
+                navigate(`/rooms/${slug}`);
+              }
             }}
             className="group rounded-xl border bg-card p-3 text-left transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >

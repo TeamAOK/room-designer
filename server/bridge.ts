@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { WebSocket, WebSocketServer } from 'ws';
 import { CATALOG, DOOR_DEFAULTS, FINISHES, WINDOW_DEFAULTS } from '../src/scene/catalog';
 import { applyRoomOp, validateRoom, type RoomOp } from '../src/scene/commands';
@@ -14,7 +15,199 @@ import { roomToYaml, yamlToRoom } from '../src/scene/yaml';
 
 const PORT = Number(process.env.ROOM_DESIGNER_PORT ?? 4177);
 const DATA_DIR = path.resolve(process.cwd(), 'data', 'rooms');
+const IMMERSIVE_DIR = path.resolve(process.cwd(), 'public', 'immersive');
+const BAKE_JOBS_DIR = path.resolve(process.cwd(), 'scripts', 'blender', 'jobs');
+const BAKE_RAW_DIR = path.resolve(process.cwd(), 'scripts', 'blender', 'raw_bakes');
+const BLENDER_BIN = process.env.BLENDER_BIN ?? '/usr/bin/blender';
+const PY_BIN =
+  process.env.BAKE_PYTHON ??
+  '/home/sahilarora/.gemini/antigravity/plugin_data/cad/venv/bin/python';
 fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(IMMERSIVE_DIR, { recursive: true });
+fs.mkdirSync(BAKE_JOBS_DIR, { recursive: true });
+fs.mkdirSync(BAKE_RAW_DIR, { recursive: true });
+
+interface BakeJob {
+  slug: string;
+  roomId: string;
+  roomName: string;
+  quality: 'fast' | 'draft' | 'final';
+  status: 'queued' | 'running' | 'encoding' | 'done' | 'error';
+  stage: string;
+  percent: number;
+  startedAt: number;
+  finishedAt?: number;
+  error?: string;
+  manifestUrl?: string;
+}
+
+const bakeJobs = new Map<string, BakeJob>();
+let bakeRunning = false;
+const bakeQueue: Array<{ job: BakeJob; scene: RoomScene }> = [];
+
+function slugifyRoomId(raw: string): string {
+  const cleaned = raw
+    .replace(/^room-/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return cleaned || 'custom-room';
+}
+
+function listBakedRooms() {
+  if (!fs.existsSync(IMMERSIVE_DIR)) return [];
+  const entries = fs.readdirSync(IMMERSIVE_DIR, { withFileTypes: true });
+  const baked: Array<{
+    slug: string;
+    id: string;
+    name: string;
+    manifestUrl: string;
+    widthM: number;
+    depthM: number;
+    ceilingHeight: number;
+    bakedAt: string;
+  }> = [];
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    const manifestPath = path.join(IMMERSIVE_DIR, ent.name, 'scene.json');
+    if (!fs.existsSync(manifestPath)) continue;
+    try {
+      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+      const stat = fs.statSync(manifestPath);
+      baked.push({
+        slug: ent.name,
+        id: String(m.id ?? ent.name),
+        name: String(m.name ?? ent.name),
+        manifestUrl: `/immersive/${ent.name}/scene.json`,
+        widthM: Number(m.widthM ?? 0),
+        depthM: Number(m.depthM ?? 0),
+        ceilingHeight: Number(m.ceilingHeight ?? 0),
+        bakedAt: stat.mtime.toISOString(),
+      });
+    } catch {
+      // skip invalid manifest
+    }
+  }
+  return baked;
+}
+
+function pumpBakeQueue() {
+  if (bakeRunning || bakeQueue.length === 0) return;
+  const next = bakeQueue.shift()!;
+  bakeRunning = true;
+  const { job, scene } = next;
+  job.status = 'running';
+  job.stage = 'Starting Blender Cycles…';
+  job.percent = 2;
+  broadcast({ type: 'bake_progress', job });
+
+  const inputPath = path.join(BAKE_JOBS_DIR, `${job.slug}.json`);
+  const rawDir = path.join(BAKE_RAW_DIR, job.slug);
+  const outDir = path.join(IMMERSIVE_DIR, job.slug);
+  fs.mkdirSync(rawDir, { recursive: true });
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(inputPath, JSON.stringify(scene, null, 2), 'utf8');
+
+  const size = job.quality === 'final' ? '1536' : job.quality === 'draft' ? '1024' : '512';
+  const samples = job.quality === 'final' ? '24' : job.quality === 'draft' ? '14' : '8';
+  const bakerScript = path.resolve(process.cwd(), 'scripts', 'blender', 'bake_room_scene.py');
+  const encoderScript = path.resolve(process.cwd(), 'scripts', 'encode-lightmaps.py');
+
+  const bl = spawn(
+    BLENDER_BIN,
+    [
+      '--background',
+      '--python',
+      bakerScript,
+      '--',
+      '--input',
+      inputPath,
+      '--raw-dir',
+      rawDir,
+      '--out-dir',
+      outDir,
+      '--size',
+      size,
+      '--samples',
+      samples,
+    ],
+    { stdio: ['ignore', 'pipe', 'pipe'] }
+  );
+
+  let tailErr = '';
+  const handleLine = (line: string) => {
+    const m = line.match(/^\[STAGE\]\s+(\d+)\s+(.+)$/);
+    if (m) {
+      job.percent = Math.min(92, Number(m[1]));
+      job.stage = m[2].trim();
+      broadcast({ type: 'bake_progress', job });
+    }
+  };
+  let buf = '';
+  bl.stdout.on('data', (chunk) => {
+    buf += String(chunk);
+    const lines = buf.split(/\r?\n/);
+    buf = lines.pop() ?? '';
+    lines.forEach(handleLine);
+  });
+  bl.stderr.on('data', (chunk) => {
+    tailErr = (tailErr + String(chunk)).slice(-1200);
+  });
+
+  bl.on('error', (err) => {
+    job.status = 'error';
+    job.stage = 'Blender unavailable';
+    job.error = err.message;
+    job.finishedAt = Date.now();
+    broadcast({ type: 'bake_progress', job });
+    bakeRunning = false;
+    pumpBakeQueue();
+  });
+
+  bl.on('close', (code) => {
+    if (code !== 0) {
+      job.status = 'error';
+      job.stage = 'Cycles bake failed';
+      job.error = tailErr.trim() || `Blender exited with code ${code}`;
+      job.finishedAt = Date.now();
+      broadcast({ type: 'bake_progress', job });
+      bakeRunning = false;
+      pumpBakeQueue();
+      return;
+    }
+
+    job.status = 'encoding';
+    job.stage = 'Encoding HDR WebP lightmaps…';
+    job.percent = 94;
+    broadcast({ type: 'bake_progress', job });
+
+    const enc = spawn(
+      PY_BIN,
+      [encoderScript, '--raw-dir', rawDir, '--out-dir', outDir, '--slug', job.slug],
+      { env: { ...process.env, PYTHONSAFEPATH: '1' }, stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    let encErr = '';
+    enc.stderr.on('data', (c) => {
+      encErr = (encErr + String(c)).slice(-1000);
+    });
+    enc.on('close', (encCode) => {
+      if (encCode !== 0) {
+        job.status = 'error';
+        job.stage = 'WebP encoding failed';
+        job.error = encErr.trim() || `Encoder exited with code ${encCode}`;
+      } else {
+        job.status = 'done';
+        job.stage = 'Ready';
+        job.percent = 100;
+        job.manifestUrl = `/immersive/${job.slug}/scene.json`;
+      }
+      job.finishedAt = Date.now();
+      broadcast({ type: 'bake_progress', job });
+      bakeRunning = false;
+      pumpBakeQueue();
+    });
+  });
+}
 
 let activeScene: RoomScene = createSceneFromPreset('bedroom-standard');
 const pendingPreviews = new Map<string, (dataUrl: string | null) => void>();
@@ -128,6 +321,70 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && route === '/api/models') {
       return sendJson(res, 200, { models: BUNDLED_3D_MODELS });
+    }
+
+    if (req.method === 'GET' && route === '/api/bakes') {
+      return sendJson(res, 200, {
+        bakes: listBakedRooms(),
+        jobs: [...bakeJobs.values()].map((j) => ({
+          ...j,
+          elapsedSec: Math.round(((j.finishedAt ?? Date.now()) - j.startedAt) / 1000),
+        })),
+      });
+    }
+
+    if (req.method === 'GET' && route.startsWith('/api/bake/')) {
+      const slug = slugifyRoomId(decodeURIComponent(route.replace('/api/bake/', '')));
+      const job = bakeJobs.get(slug);
+      const manifestPath = path.join(IMMERSIVE_DIR, slug, 'scene.json');
+      if (job) {
+        return sendJson(res, 200, {
+          ...job,
+          elapsedSec: Math.round(((job.finishedAt ?? Date.now()) - job.startedAt) / 1000),
+        });
+      }
+      if (fs.existsSync(manifestPath)) {
+        return sendJson(res, 200, {
+          slug,
+          status: 'done',
+          stage: 'Ready',
+          percent: 100,
+          manifestUrl: `/immersive/${slug}/scene.json`,
+          elapsedSec: 0,
+        });
+      }
+      return sendJson(res, 404, { slug, status: 'missing', error: 'Not baked yet' });
+    }
+
+    if (req.method === 'POST' && route === '/api/bake') {
+      const body = await readJsonBody(req);
+      const sceneInput = (body.scene as RoomScene | undefined) ?? activeScene;
+      const quality: 'fast' | 'draft' | 'final' =
+        body.quality === 'final' ? 'final' : body.quality === 'draft' ? 'draft' : 'fast';
+      const slug = slugifyRoomId(String(body.slug ?? sceneInput.id ?? sceneInput.name));
+
+      const existing = bakeJobs.get(slug);
+      if (existing && (existing.status === 'queued' || existing.status === 'running' || existing.status === 'encoding')) {
+        return sendJson(res, 202, {
+          ...existing,
+          elapsedSec: Math.round((Date.now() - existing.startedAt) / 1000),
+        });
+      }
+
+      const job: BakeJob = {
+        slug,
+        roomId: sceneInput.id,
+        roomName: sceneInput.name,
+        quality,
+        status: 'queued',
+        stage: bakeRunning ? 'Queued behind current bake…' : 'Starting…',
+        percent: 1,
+        startedAt: Date.now(),
+      };
+      bakeJobs.set(slug, job);
+      bakeQueue.push({ job, scene: sceneInput });
+      pumpBakeQueue();
+      return sendJson(res, 202, { ...job, elapsedSec: 0 });
     }
 
     if (req.method === 'GET' && route === '/api/vr-manifest') {

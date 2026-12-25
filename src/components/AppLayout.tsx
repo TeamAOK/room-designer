@@ -7,9 +7,7 @@ import { useRoomStore } from '../state/useRoomStore';
 import { Button } from './ui/button';
 
 const PRIMARY_NAV = [
-  { to: '/', label: 'Home' },
   { to: '/rooms', label: 'Rooms' },
-  { to: '/studio', label: 'Studio' },
   { to: '/catalog', label: 'Catalog' },
 ];
 
@@ -27,7 +25,11 @@ export function AppLayout() {
   const connectBridge = useRoomStore((s) => s.connectBridge);
   const disconnectBridge = useRoomStore((s) => s.disconnectBridge);
 
-  const isWorkspace = location.pathname.startsWith('/studio') || location.pathname.startsWith('/walk');
+  const isWorkspace =
+    location.pathname.startsWith('/studio') ||
+    location.pathname.startsWith('/walk') ||
+    location.pathname.startsWith('/immersive') ||
+    /^\/rooms\/.+/.test(location.pathname);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -56,14 +58,17 @@ export function AppLayout() {
     }
   }, [pendingRoute, navigate, clearPendingRoute]);
 
-  const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to));
+  const isActive = (to: string) =>
+    to === '/rooms'
+      ? location.pathname === '/' || location.pathname.startsWith('/rooms') || location.pathname.startsWith('/immersive')
+      : location.pathname.startsWith(to);
 
   return (
     <div className={cn('flex min-h-screen flex-col bg-background text-foreground', isWorkspace && 'h-screen overflow-hidden')}>
       <header className="sticky top-0 z-30 h-14 shrink-0 border-b bg-background/95 backdrop-blur">
         <div className={cn('mx-auto flex h-full items-center justify-between px-4 sm:px-6', !isWorkspace && 'max-w-6xl')}>
           <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
+            <Link to="/rooms" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground">
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
                 <Home className="h-4 w-4" aria-hidden="true" />
               </span>
@@ -134,11 +139,14 @@ export function AppLayout() {
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 text-xs text-muted-foreground sm:px-6">
             <span>Room Designer · TeamAOK</span>
             <div className="flex items-center gap-5">
+              <Link to="/studio" className="hover:text-foreground">
+                Floorplan Editor
+              </Link>
               <Link to="/yaml" className="hover:text-foreground">
-                YAML Editor
+                YAML
               </Link>
               <Link to="/saved" className="hover:text-foreground">
-                Saved Rooms
+                Saved
               </Link>
               <Link to="/agent" className="hover:text-foreground">
                 Agent Tools

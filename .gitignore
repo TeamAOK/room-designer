@@ -1,6 +1,10 @@
 node_modules/
 dist/
 data/rooms/*.json
+scripts/blender/raw_bakes/
+scripts/blender/jobs/
+scripts/blender/assets/
+scripts/blender/*.json
 .DS_Store
 *.log
 .env

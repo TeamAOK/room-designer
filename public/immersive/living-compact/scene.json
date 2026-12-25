@@ -1,0 +1,138 @@
+{
+  "id": "room-living-compact",
+  "slug": "living-compact",
+  "name": "Cozy Living Room",
+  "centerX": 0.0,
+  "centerZ": 0.0,
+  "widthM": 4.4,
+  "depthM": 3.6,
+  "ceilingHeight": 2.75,
+  "model": "/immersive/living-compact/home.glb",
+  "skyline": {
+    "day": "/immersive/grand-hall/city_skyline_day.jpg",
+    "dusk": "/immersive/grand-hall/city_skyline_dusk.jpg",
+    "night": "/immersive/grand-hall/city_skyline_night.jpg"
+  },
+  "lightmaps": {
+    "morning": {
+      "url": "/immersive/living-compact/lm_morning.webp",
+      "max": 3.1439
+    },
+    "evening": {
+      "url": "/immersive/living-compact/lm_evening.webp",
+      "max": 1.9874
+    },
+    "night": {
+      "url": "/immersive/living-compact/lm_night.webp",
+      "max": 0.2885
+    },
+    "cloudy": {
+      "url": "/immersive/living-compact/lm_cloudy.webp",
+      "max": 2.4214
+    },
+    "fill": {
+      "url": "/immersive/living-compact/lm_fill.webp",
+      "max": 1.1059
+    },
+    "lampsA": {
+      "url": "/immersive/living-compact/lm_lamps_a.webp",
+      "max": 1.0311
+    },
+    "lampsB": {
+      "url": "/immersive/living-compact/lm_lamps_b.webp",
+      "max": 0.05
+    }
+  },
+  "lamps": [
+    {
+      "id": "l-main",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsA",
+      "channel": 0,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        0.1,
+        2.23,
+        0.0
+      ]
+    },
+    {
+      "id": "tv",
+      "label": "TV Screen",
+      "atlas": "lampsA",
+      "channel": 1,
+      "defaultColor": "#7fb3ff",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        0.1,
+        1.41,
+        1.43
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "overview",
+      "label": "Overview",
+      "pos": [
+        -4.09,
+        4.4,
+        4.83
+      ],
+      "target": [
+        0.0,
+        0.72,
+        0.0
+      ],
+      "lowerWalls": true
+    },
+    {
+      "id": "corner-se",
+      "label": "Corner A",
+      "pos": [
+        1.65,
+        1.54,
+        1.25
+      ],
+      "target": [
+        -0.55,
+        1.04,
+        -0.45
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-nw",
+      "label": "Corner B",
+      "pos": [
+        -1.65,
+        1.54,
+        -1.25
+      ],
+      "target": [
+        0.55,
+        1.04,
+        0.45
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-sw",
+      "label": "Corner C",
+      "pos": [
+        -1.65,
+        1.54,
+        1.25
+      ],
+      "target": [
+        0.55,
+        1.04,
+        -0.45
+      ],
+      "lowerWalls": false
+    }
+  ]
+}

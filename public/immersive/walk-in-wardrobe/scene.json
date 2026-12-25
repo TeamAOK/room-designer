@@ -1,0 +1,124 @@
+{
+  "id": "room-walk-in-wardrobe",
+  "slug": "walk-in-wardrobe",
+  "name": "Walk-In Wardrobe",
+  "centerX": 0.0,
+  "centerZ": 0.0,
+  "widthM": 3.4,
+  "depthM": 2.6,
+  "ceilingHeight": 2.7,
+  "model": "/immersive/walk-in-wardrobe/home.glb",
+  "skyline": {
+    "day": "/immersive/grand-hall/city_skyline_day.jpg",
+    "dusk": "/immersive/grand-hall/city_skyline_dusk.jpg",
+    "night": "/immersive/grand-hall/city_skyline_night.jpg"
+  },
+  "lightmaps": {
+    "morning": {
+      "url": "/immersive/walk-in-wardrobe/lm_morning.webp",
+      "max": 6.7754
+    },
+    "evening": {
+      "url": "/immersive/walk-in-wardrobe/lm_evening.webp",
+      "max": 3.4855
+    },
+    "night": {
+      "url": "/immersive/walk-in-wardrobe/lm_night.webp",
+      "max": 0.5096
+    },
+    "cloudy": {
+      "url": "/immersive/walk-in-wardrobe/lm_cloudy.webp",
+      "max": 5.6995
+    },
+    "fill": {
+      "url": "/immersive/walk-in-wardrobe/lm_fill.webp",
+      "max": 1.1059
+    },
+    "lampsA": {
+      "url": "/immersive/walk-in-wardrobe/lm_lamps_a.webp",
+      "max": 17.0951
+    },
+    "lampsB": {
+      "url": "/immersive/walk-in-wardrobe/lm_lamps_b.webp",
+      "max": 0.05
+    }
+  },
+  "lamps": [
+    {
+      "id": "l-main",
+      "label": "Ceiling Pendant",
+      "atlas": "lampsA",
+      "channel": 0,
+      "defaultColor": "#ffe4b5",
+      "defaultPower": 0.95,
+      "defaultOn": true,
+      "pos": [
+        0.0,
+        2.18,
+        0.0
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "overview",
+      "label": "Overview",
+      "pos": [
+        -3.08,
+        4.4,
+        3.64
+      ],
+      "target": [
+        0.0,
+        0.7,
+        0.0
+      ],
+      "lowerWalls": true
+    },
+    {
+      "id": "corner-se",
+      "label": "Corner A",
+      "pos": [
+        1.15,
+        1.51,
+        0.75
+      ],
+      "target": [
+        -0.42,
+        1.03,
+        -0.33
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-nw",
+      "label": "Corner B",
+      "pos": [
+        -1.15,
+        1.51,
+        -0.75
+      ],
+      "target": [
+        0.42,
+        1.03,
+        0.33
+      ],
+      "lowerWalls": false
+    },
+    {
+      "id": "corner-sw",
+      "label": "Corner C",
+      "pos": [
+        -1.15,
+        1.51,
+        0.75
+      ],
+      "target": [
+        0.42,
+        1.03,
+        -0.33
+      ],
+      "lowerWalls": false
+    }
+  ]
+}

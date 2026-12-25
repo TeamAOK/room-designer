@@ -1,11 +1,11 @@
 import {
   Download,
   FileCode2,
-  Footprints,
   PanelLeft,
   PanelRight,
   Redo2,
   Save,
+  Sparkles,
   Undo2,
   Upload,
 } from 'lucide-react';
@@ -139,9 +139,9 @@ export function StudioPage() {
             </Link>
           </Button>
           <Button variant="outline" size="sm" asChild className="hidden sm:inline-flex">
-            <Link to="/walk">
-              <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
-              Walk
+            <Link to={`/immersive/${scene.id === 'room-living-dining-hall' ? 'grand-hall' : scene.id.replace(/^room-/, '')}`}>
+              <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+              Baked View
             </Link>
           </Button>
           <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>

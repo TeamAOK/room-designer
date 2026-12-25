@@ -1,4 +1,4 @@
-import { ContactShadows, OrbitControls } from '@react-three/drei';
+import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Eye, EyeOff, Ruler } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -100,8 +100,18 @@ function WallMesh({
     () => buildWallExtrusion(geom.length, geom.wall.height, geom.wall.thickness, openings),
     [geom.length, geom.wall.height, geom.wall.thickness, openings]
   );
+  const plasterNorm = useMemo(() => {
+    const tex = new THREE.TextureLoader().load('/textures/plaster/normal.jpg');
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(Math.max(1, geom.length / 2.2), Math.max(1, geom.wall.height / 2.2));
+    return tex;
+  }, [geom.length, geom.wall.height]);
 
-  useEffect(() => () => wallGeo.dispose(), [wallGeo]);
+  useEffect(() => () => {
+    wallGeo.dispose();
+    plasterNorm.dispose();
+  }, [wallGeo, plasterNorm]);
 
   return (
     <group
@@ -121,6 +131,8 @@ function WallMesh({
           color={selected ? '#dbeafe' : finish.color}
           roughness={finish.roughness}
           metalness={finish.metalness}
+          normalMap={plasterNorm}
+          normalScale={new THREE.Vector2(0.18, 0.18)}
         />
       </mesh>
 
@@ -525,7 +537,7 @@ function FurnitureModel({ item, selected, onSelect }: { item: RoomItem; selected
   );
 }
 
-function FloorAndCeiling() {
+function FloorAndCeiling({ forceHideCeiling = false }: { forceHideCeiling?: boolean }) {
   const scene = useRoomStore((s) => s.scene);
   const showCeiling = useRoomStore((s) => s.showCeiling);
   const metrics = useMemo(() => computeRoomMetrics(scene), [scene]);
@@ -542,20 +554,65 @@ function FloorAndCeiling() {
     shape.closePath();
     const g = new THREE.ShapeGeometry(shape);
     g.rotateX(-Math.PI / 2);
+    // World-meter planar UVs so herringbone parquet scales accurately on EVERY room shape!
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const uvs = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uvs[i * 2] = pos.getX(i) / 1.85;
+      uvs[i * 2 + 1] = pos.getZ(i) / 1.85;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     g.computeVertexNormals();
     return g;
   }, [metrics.isClosed, metrics.polygon]);
+
+  const parquetMaps = useMemo(() => {
+    const loader = new THREE.TextureLoader();
+    const load = (url: string, isColor: boolean) => {
+      const t = loader.load(url);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return {
+      map: load('/textures/parquet/diffuse.jpg', true),
+      roughnessMap: load('/textures/parquet/roughness.jpg', false),
+      normalMap: load('/textures/parquet/normal.jpg', false),
+    };
+  }, []);
+
+  useEffect(() => () => {
+    parquetMaps.map.dispose();
+    parquetMaps.roughnessMap.dispose();
+    parquetMaps.normalMap.dispose();
+  }, [parquetMaps]);
 
   useEffect(() => () => floorGeo?.dispose(), [floorGeo]);
 
   if (!floorGeo) return null;
 
+  const isWood = scene.floorFinishId.includes('oak') || scene.floorFinishId.includes('walnut') || scene.floorFinishId.includes('wood') || scene.floorFinishId.includes('parquet');
+
   return (
     <group>
       <mesh geometry={floorGeo} receiveShadow position={[0, 0, 0]}>
-        <meshStandardMaterial color={floorFinish.color} roughness={floorFinish.roughness} metalness={floorFinish.metalness} />
+        {isWood ? (
+          <meshStandardMaterial
+            map={parquetMaps.map}
+            roughnessMap={parquetMaps.roughnessMap}
+            normalMap={parquetMaps.normalMap}
+            normalScale={new THREE.Vector2(0.42, 0.42)}
+            color={scene.floorFinishId.includes('walnut') ? '#b6957c' : '#f4ece1'}
+            roughness={0.75}
+            metalness={0.03}
+          />
+        ) : (
+          <meshStandardMaterial color={floorFinish.color} roughness={floorFinish.roughness} metalness={floorFinish.metalness} />
+        )}
       </mesh>
-      {showCeiling && (
+      {showCeiling && !forceHideCeiling && (
         <mesh geometry={floorGeo} position={[0, scene.ceilingHeight, 0]} rotation={[Math.PI, 0, 0]}>
           <meshStandardMaterial color={ceilFinish.color} roughness={0.95} side={THREE.DoubleSide} />
         </mesh>
@@ -917,16 +974,23 @@ function MinecraftWalkController({
   return null;
 }
 
-function OrbitCameraController() {
+function OrbitCameraController({
+  tourOn = false,
+  onTourStop,
+}: {
+  tourOn?: boolean;
+  onTourStop?: () => void;
+}) {
   const scene = useRoomStore((s) => s.scene);
   const cameraTarget = useRoomStore((s) => s.cameraTarget);
   const setCameraTarget = useRoomStore((s) => s.setCameraTarget);
   const { camera, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const metrics = useMemo(() => computeRoomMetrics(scene), [scene]);
+  const phaseRef = useRef(0);
 
   useEffect(() => {
-    if (!cameraTarget) {
+    if (!cameraTarget && !tourOn) {
       const aspect = size.height > 0 ? size.width / size.height : 1;
       const narrowBoost = aspect < 1 ? Math.min(2.6, 1.18 / Math.max(0.36, aspect)) : 1.05;
       const baseSpan = Math.max(4.8, Math.hypot(metrics.widthM, metrics.depthM));
@@ -950,16 +1014,242 @@ function OrbitCameraController() {
     setCameraTarget(null);
   }, [camera, cameraTarget, setCameraTarget]);
 
+  useFrame((_, delta) => {
+    if (!tourOn || !controlsRef.current) return;
+    const dt = Math.min(0.05, delta);
+    phaseRef.current = (phaseRef.current + dt / 48) % 1;
+    const a = phaseRef.current * Math.PI * 2;
+    const hw = Math.max(1.2, metrics.widthM / 2);
+    const hd = Math.max(1.2, metrics.depthM / 2);
+    const span = Math.max(3.8, Math.hypot(hw, hd));
+    // Smooth figure-8 sweep: high dollhouse orbit -> low interior glide -> back up
+    const insideBlend = Math.pow(Math.max(0, Math.sin(phaseRef.current * Math.PI * 2 - Math.PI / 2)), 1.6);
+    const r = THREE.MathUtils.lerp(span * 1.38, Math.min(hw, hd) * 0.72, insideBlend);
+    const y = THREE.MathUtils.lerp(Math.max(3.8, scene.ceilingHeight * 1.55), 1.62, insideBlend);
+    const tx = metrics.centerX + Math.sin(a * 2) * hw * 0.16;
+    const tz = metrics.centerZ + Math.cos(a * 2) * hd * 0.16;
+    const ty = THREE.MathUtils.lerp(scene.ceilingHeight * 0.28, 1.05, insideBlend);
+    camera.position.lerp(new THREE.Vector3(metrics.centerX + Math.sin(a) * r, y, metrics.centerZ + Math.cos(a) * r), Math.min(1, dt * 3.5));
+    controlsRef.current.target.lerp(new THREE.Vector3(tx, ty, tz), Math.min(1, dt * 3.5));
+    controlsRef.current.update();
+  });
+
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
       enableDamping
       dampingFactor={0.08}
-      maxPolarAngle={Math.PI / 2 - 0.03}
-      minDistance={1.5}
-      maxDistance={26}
+      maxPolarAngle={Math.PI / 2 - 0.02}
+      minDistance={0.8}
+      maxDistance={28}
+      onStart={() => {
+        if (tourOn && onTourStop) onTourStop();
+      }}
     />
+  );
+}
+
+const DYN_SKY_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const DYN_SKY_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D uSkyDay;
+  uniform sampler2D uSkyDusk;
+  uniform sampler2D uSkyNight;
+  uniform vec3 uWeights;
+  uniform float uDim;
+  varying vec2 vUv;
+  void main() {
+    vec3 d = texture2D(uSkyDay, vUv).rgb;
+    vec3 s = texture2D(uSkyDusk, vUv).rgb;
+    vec3 n = texture2D(uSkyNight, vUv).rgb;
+    float wSum = max(0.0001, uWeights.x + uWeights.y + uWeights.z);
+    vec3 col = ((d * uWeights.x + s * uWeights.y + n * uWeights.z) / wSum) * uDim;
+    col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function computeAtmosphere(hourRaw: number, rainOn: boolean) {
+  const h = ((hourRaw % 24) + 24) % 24;
+  let dayW = 0;
+  let duskW = 0;
+  let nightW = 0;
+  if (h < 5.2) nightW = 1;
+  else if (h < 8.0) {
+    const t = (h - 5.2) / 2.8;
+    nightW = 1 - t;
+    duskW = Math.sin(t * Math.PI) * 0.65;
+    dayW = t;
+  } else if (h < 15.8) dayW = 1;
+  else if (h < 19.2) {
+    const t = (h - 15.8) / 3.4;
+    dayW = 1 - t;
+    duskW = Math.sin(t * Math.PI) * 0.95;
+    nightW = Math.max(0, t - 0.35) / 0.65;
+  } else if (h < 21.0) {
+    const t = (h - 19.2) / 1.8;
+    duskW = (1 - t) * 0.7;
+    nightW = t;
+  } else nightW = 1;
+
+  const s = Math.max(0.0001, dayW + duskW + nightW);
+  dayW /= s;
+  duskW /= s;
+  nightW /= s;
+
+  const sunAngle = ((h - 6) / 12) * Math.PI;
+  const sunElev = Math.max(0.15, Math.sin(sunAngle));
+  const sunPos: [number, number, number] = [
+    Math.cos(sunAngle) * 9,
+    sunElev * 10 + 1.5,
+    6.5,
+  ];
+  const sunCol = new THREE.Color('#fff9ee')
+    .lerp(new THREE.Color('#ffad6b'), Math.min(1, duskW * 1.4))
+    .lerp(new THREE.Color('#8ab8ff'), nightW);
+  const bg = new THREE.Color('#dce5ee')
+    .lerp(new THREE.Color('#2c2f44'), duskW * 0.85)
+    .lerp(new THREE.Color('#0c1322'), nightW);
+  if (rainOn) bg.lerp(new THREE.Color('#303d4c'), 0.45);
+
+  const hemiIntensity = (dayW * 0.98 + duskW * 0.56 + nightW * 0.24) * (rainOn ? 0.78 : 1.0);
+  const sunIntensity = (dayW * 1.45 + duskW * 0.75 + nightW * 0.16) * (rainOn ? 0.55 : 1.0);
+  const mood: 'day' | 'evening' | 'night' = nightW > 0.55 ? 'night' : duskW > 0.28 ? 'evening' : 'day';
+
+  return { dayW, duskW, nightW, sunPos, sunColor: `#${sunCol.getHexString()}`, bgColor: `#${bg.getHexString()}`, hemiIntensity, sunIntensity, mood };
+}
+
+function ExteriorSkyline({
+  centerX,
+  centerZ,
+  radius,
+  weights,
+  dim,
+}: {
+  centerX: number;
+  centerZ: number;
+  radius: number;
+  weights: [number, number, number];
+  dim: number;
+}) {
+  const matRef = useRef<THREE.ShaderMaterial>(null);
+  const textures = useMemo(() => {
+    const loader = new THREE.TextureLoader();
+    const load = (url: string) => {
+      const t = loader.load(url);
+      t.wrapS = THREE.RepeatWrapping;
+      t.repeat.set(5, 1);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    return {
+      day: load('/immersive/grand-hall/city_skyline_day.jpg'),
+      dusk: load('/immersive/grand-hall/city_skyline_dusk.jpg'),
+      night: load('/immersive/grand-hall/city_skyline_night.jpg'),
+    };
+  }, []);
+
+  useEffect(() => () => {
+    textures.day.dispose();
+    textures.dusk.dispose();
+    textures.night.dispose();
+  }, [textures]);
+
+  useFrame(() => {
+    if (!matRef.current) return;
+    matRef.current.uniforms.uWeights.value.set(weights[0], weights[1], weights[2]);
+    matRef.current.uniforms.uDim.value = dim;
+  });
+
+  return (
+    <mesh position={[centerX, 2.2, centerZ]}>
+      <cylinderGeometry args={[radius, radius, 14, 64, 1, true]} />
+      <shaderMaterial
+        ref={matRef}
+        vertexShader={DYN_SKY_VERT}
+        fragmentShader={DYN_SKY_FRAG}
+        side={THREE.BackSide}
+        depthWrite={false}
+        uniforms={{
+          uSkyDay: { value: textures.day },
+          uSkyDusk: { value: textures.dusk },
+          uSkyNight: { value: textures.night },
+          uWeights: { value: new THREE.Vector3(...weights) },
+          uDim: { value: dim },
+        }}
+      />
+    </mesh>
+  );
+}
+
+function ExteriorRain({
+  active,
+  centerX,
+  centerZ,
+  widthM,
+  depthM,
+}: {
+  active: boolean;
+  centerX: number;
+  centerZ: number;
+  widthM: number;
+  depthM: number;
+}) {
+  const geo = useMemo(() => {
+    const count = 420;
+    const pos = new Float32Array(count * 6);
+    const padX = widthM / 2 + 1.2;
+    const padZ = depthM / 2 + 1.2;
+    for (let i = 0; i < count; i++) {
+      const side = i % 4;
+      let rx = centerX;
+      let rz = centerZ;
+      if (side === 0) { rx = centerX + (Math.random() - 0.5) * (widthM + 6); rz = centerZ - padZ - Math.random() * 2.5; }
+      else if (side === 1) { rx = centerX + (Math.random() - 0.5) * (widthM + 6); rz = centerZ + padZ + Math.random() * 2.5; }
+      else if (side === 2) { rx = centerX - padX - Math.random() * 2.5; rz = centerZ + (Math.random() - 0.5) * (depthM + 6); }
+      else { rx = centerX + padX + Math.random() * 2.5; rz = centerZ + (Math.random() - 0.5) * (depthM + 6); }
+      const ry = Math.random() * 6.5;
+      const idx = i * 6;
+      pos[idx] = rx; pos[idx + 1] = ry; pos[idx + 2] = rz;
+      pos[idx + 3] = rx; pos[idx + 4] = ry - 0.48; pos[idx + 5] = rz;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, [centerX, centerZ, widthM, depthM]);
+
+  useEffect(() => () => geo.dispose(), [geo]);
+
+  useFrame((_, delta) => {
+    if (!active) return;
+    const dt = Math.min(0.05, delta);
+    const attr = geo.getAttribute('position') as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    for (let i = 0; i < arr.length; i += 6) {
+      arr[i + 1] -= dt * 11.5;
+      arr[i + 4] -= dt * 11.5;
+      if (arr[i + 1] < 0) {
+        const ry = 5.8 + Math.random() * 1.4;
+        arr[i + 1] = ry;
+        arr[i + 4] = ry - 0.48;
+      }
+    }
+    attr.needsUpdate = true;
+  });
+
+  if (!active) return null;
+  return (
+    <lineSegments geometry={geo}>
+      <lineBasicMaterial color="#b9d5f4" transparent opacity={0.45} />
+    </lineSegments>
   );
 }
 
@@ -983,10 +1273,24 @@ export function Viewport3D({
   mode,
   perspective = 'first',
   onPerspectiveChange,
+  hourOverride,
+  rainOn = false,
+  tourOn = false,
+  onTourStop,
+  showSkyline = false,
+  hideHud = false,
+  onItemClick,
 }: {
   mode: 'orbit' | 'walk';
   perspective?: CameraPerspective;
   onPerspectiveChange?: (p: CameraPerspective) => void;
+  hourOverride?: number;
+  rainOn?: boolean;
+  tourOn?: boolean;
+  onTourStop?: () => void;
+  showSkyline?: boolean;
+  hideHud?: boolean;
+  onItemClick?: (itemId: string) => void;
 }) {
   const scene = useRoomStore((s) => s.scene);
   const selected = useRoomStore((s) => s.selected);
@@ -998,10 +1302,21 @@ export function Viewport3D({
   const applyOp = useRoomStore((s) => s.applyOp);
 
   const mood = scene.lightingMood ?? 'day';
-  const bgColor = mood === 'night' ? '#0f172a' : mood === 'evening' ? '#2c2f3f' : '#dbe3eb';
-  const hemiIntensity = mood === 'night' ? 0.22 : mood === 'evening' ? 0.45 : 0.92;
-  const sunIntensity = mood === 'night' ? 0.14 : mood === 'evening' ? 0.55 : 1.35;
-  const sunColor = mood === 'night' ? '#93c5fd' : mood === 'evening' ? '#ffbe7d' : '#ffffff';
+  const atmo = useMemo(() => {
+    if (hourOverride !== undefined) return computeAtmosphere(hourOverride, rainOn);
+    return {
+      dayW: mood === 'day' ? 1 : 0,
+      duskW: mood === 'evening' ? 1 : 0,
+      nightW: mood === 'night' ? 1 : 0,
+      sunPos: [6, 10, 7] as [number, number, number],
+      bgColor: mood === 'night' ? '#0f172a' : mood === 'evening' ? '#2c2f3f' : '#dbe3eb',
+      hemiIntensity: mood === 'night' ? 0.22 : mood === 'evening' ? 0.45 : 0.92,
+      sunIntensity: mood === 'night' ? 0.14 : mood === 'evening' ? 0.55 : 1.35,
+      sunColor: mood === 'night' ? '#93c5fd' : mood === 'evening' ? '#ffbe7d' : '#ffffff',
+      mood,
+    };
+  }, [hourOverride, rainOn, mood]);
+  const { bgColor, hemiIntensity, sunIntensity, sunColor, sunPos } = atmo;
 
   const playerRef = useRef<PlayerSnapshot>({
     x: 0,
@@ -1039,6 +1354,7 @@ export function Viewport3D({
   return (
     <div className="relative h-full w-full overflow-hidden bg-gradient-to-b from-[#cfdce9] via-[#e4eaf0] to-[#dce2e8]">
       {/* Top-left HUD */}
+      {!hideHud && (
       <div
         className="pointer-events-auto absolute left-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 overflow-x-auto whitespace-nowrap rounded-lg border border-white/25 px-2 py-1 text-[11px] shadow-sm backdrop-blur"
         style={{ backgroundColor: 'rgba(15, 23, 42, 0.84)', color: '#f1f5f9' }}
@@ -1107,6 +1423,7 @@ export function Viewport3D({
           </button>
         ))}
       </div>
+      )}
 
       {/* Subtle Minecraft-style center crosshair in First-Person */}
       {mode === 'walk' && perspective === 'first' && (
@@ -1149,7 +1466,7 @@ export function Viewport3D({
       )}
 
       {/* Compact Minecraft controls hint */}
-      {mode === 'walk' && (
+      {mode === 'walk' && !hideHud && (
         <div
           className="pointer-events-none absolute bottom-3 right-3 z-10 hidden items-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1 text-[10px] backdrop-blur sm:flex"
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.78)', color: '#e2e8f0' }}
@@ -1161,31 +1478,61 @@ export function Viewport3D({
       <Canvas
         shadows="soft"
         dpr={[1, 2]}
-        camera={{ fov: mode === 'walk' ? 68 : 44, near: 0.08, far: 100 }}
-        gl={{ preserveDrawingBuffer: true, antialias: true }}
+        camera={{ fov: mode === 'walk' ? 68 : 44, near: 0.08, far: 140 }}
+        gl={{
+          preserveDrawingBuffer: true,
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: atmo.mood === 'night' ? 0.92 : atmo.mood === 'evening' ? 1.02 : 1.04,
+        }}
         onPointerMissed={() => mode === 'orbit' && setSelected(null)}
       >
         <color attach="background" args={[bgColor]} />
-        <hemisphereLight args={[mood === 'night' ? '#334155' : '#f8fafc', '#c8bcae', hemiIntensity]} />
+        {/* Real physical IBL reflections for herringbone parquet, walnut, brass, glass & TV screens! */}
+        <Environment resolution={128} frames={1} environmentIntensity={atmo.mood === 'night' ? 0.25 : atmo.mood === 'evening' ? 0.48 : 0.68}>
+          <Lightformer form="rect" intensity={2.2} position={[0, 8, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} color="#eef4ff" />
+          <Lightformer form="rect" intensity={1.8} position={[8, 3, 6]} rotation={[0, -Math.PI / 3, 0]} scale={[8, 5, 1]} color="#fff1dc" />
+          <Lightformer form="rect" intensity={1.1} position={[-8, 3, -5]} rotation={[0, Math.PI / 4, 0]} scale={[8, 5, 1]} color="#c4d9f5" />
+          <Lightformer form="ring" intensity={0.7} position={[0, -4, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[16, 16, 1]} color="#7a6452" />
+        </Environment>
+        {showSkyline && (
+          <ExteriorSkyline
+            centerX={metrics.centerX}
+            centerZ={metrics.centerZ}
+            radius={Math.max(16, Math.hypot(metrics.widthM, metrics.depthM) * 2.1)}
+            weights={[atmo.dayW, atmo.duskW, atmo.nightW]}
+            dim={rainOn ? 0.72 : 1.0}
+          />
+        )}
+        <ExteriorRain
+          active={rainOn}
+          centerX={metrics.centerX}
+          centerZ={metrics.centerZ}
+          widthM={metrics.widthM}
+          depthM={metrics.depthM}
+        />
+        <hemisphereLight args={[atmo.mood === 'night' ? '#334155' : '#f8fafc', '#c8bcae', hemiIntensity]} />
         <directionalLight
-          position={[6, 10, 7]}
+          position={sunPos}
           intensity={sunIntensity}
           color={sunColor}
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-camera-left={-10}
-          shadow-camera-right={10}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
+          shadow-camera-left={-12}
+          shadow-camera-right={12}
+          shadow-camera-top={12}
+          shadow-camera-bottom={-12}
           shadow-bias={-0.0004}
         />
-        <directionalLight position={[-5, 6, -4]} intensity={mood === 'night' ? 0.08 : 0.4} color="#fff7ed" />
-        <RoomLights3D lights={scene.lights ?? []} ceilingHeight={scene.ceilingHeight} mood={mood} />
+        <directionalLight position={[-5, 6, -4]} intensity={atmo.mood === 'night' ? 0.08 : 0.42} color="#fff7ed" />
+        <RoomLights3D lights={scene.lights ?? []} ceilingHeight={scene.ceilingHeight} mood={atmo.mood} />
 
         {/* Subtle exterior reference ground grid */}
-        <gridHelper args={[24, 24, '#cbd5e1', '#e2e8f0']} position={[0, -0.015, 0]} />
+        {!showSkyline && (
+          <gridHelper args={[24, 24, '#cbd5e1', '#e2e8f0']} position={[0, -0.015, 0]} />
+        )}
 
-        <FloorAndCeiling />
+        <FloorAndCeiling forceHideCeiling={tourOn} />
 
         {wallGeoms.map((geom) => {
           const wallOpenings = scene.openings.filter((o) => o.wallId === geom.wall.id);
@@ -1206,8 +1553,11 @@ export function Viewport3D({
           <FurnitureModel
             key={item.id}
             item={item}
-            selected={mode === 'orbit' && selected?.kind === 'item' && selected.id === item.id}
-            onSelect={() => mode === 'orbit' && setSelected({ kind: 'item', id: item.id })}
+            selected={!onItemClick && mode === 'orbit' && selected?.kind === 'item' && selected.id === item.id}
+            onSelect={() => {
+              if (onItemClick) onItemClick(item.id);
+              else if (mode === 'orbit') setSelected({ kind: 'item', id: item.id });
+            }}
           />
         ))}
 
@@ -1216,7 +1566,7 @@ export function Viewport3D({
         )}
 
         <ContactShadows position={[metrics.centerX, 0.005, metrics.centerZ]} opacity={0.28} scale={14} blur={2} far={4} />
-        {mode === 'walk' ? (
+        {mode === 'walk' && !tourOn ? (
           <MinecraftWalkController
             perspective={perspective}
             onPerspectiveChange={onPerspectiveChange}
@@ -1226,7 +1576,7 @@ export function Viewport3D({
             playerRef={playerRef}
           />
         ) : (
-          <OrbitCameraController />
+          <OrbitCameraController tourOn={tourOn} onTourStop={onTourStop} />
         )}
         <PreviewBridgeRegistrar />
       </Canvas>
